@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "appointment.booked.v1",
+  "title": "AppointmentBookedV1",
+  "type": "object",
+  "required": ["appointment_id", "user_id", "user_email", "user_name", "doctor_id", "doctor_name", "slot_start", "status"],
+  "properties": {
+    "appointment_id": {"type": "integer"},
+    "user_id":        {"type": "integer"},
+    "user_email":     {"type": "string", "format": "email"},
+    "user_name":      {"type": "string"},
+    "doctor_id":      {"type": "integer"},
+    "doctor_name":    {"type": "string"},
+    "slot_start":     {"type": "string", "format": "date-time"},
+    "status":         {"type": "string", "enum": ["PENDING_NOTIFICATION", "CONFIRMED", "CANCELLED", "FAILED"]}
+  }
+}

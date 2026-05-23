@@ -1,0 +1,68 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: appts
+      POSTGRES_USER: appts
+      POSTGRES_PASSWORD: appts
+    # Container-network access for the API + host-side access on 55432
+    # (kept off 5432 to avoid clashing with a local Postgres).
+    ports: ["55432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U appts -d appts"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    expose: ["5672"]
+    ports:
+      - "15672:15672"   # management UI only; AMQP stays internal
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-please-32bytes-minimum-secret-key}
+      WORKER_HMAC_SECRET: ${WORKER_HMAC_SECRET:-dev-only-worker-hmac-secret}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    ports: ["8080:8080"]
+
+  worker:
+    build: ./worker
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      API_BASE_URL: http://api:8080
+      WORKER_HMAC_SECRET: ${WORKER_HMAC_SECRET:-dev-only-worker-hmac-secret}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      api:
+        condition: service_started
+
+  web:
+    build: ./web
+    ports: ["5173:5173"]
+    environment:
+      VITE_API_BASE_URL: http://localhost:8080
+      CHOKIDAR_USEPOLLING: "true"   # reliable HMR file-watching across the bind mount
+    volumes:
+      - ./web:/app                  # host source code → container (live edits)
+      - /app/node_modules           # anonymous volume preserves container's installed deps
+    depends_on:
+      - api
+
+volumes:
+  pgdata:

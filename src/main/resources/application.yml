@@ -1,0 +1,48 @@
+spring:
+  application:
+    name: appointments-api
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+
+server:
+  port: 8080
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-change-me-please-32bytes-minimum-secret-key}
+    ttl-minutes: 60
+  worker:
+    hmac-secret: ${WORKER_HMAC_SECRET:dev-only-worker-hmac-secret}
+  rabbit:
+    exchange: appointments.exchange
+    routing-key: appointment.booked.v1
+    queue: appointments.events.q
+    dlx: appointments.dlx
+    dlq: appointments.events.dlq
+  refund:
+    # Cancel ≥ full-window-hours before slot → 100% refund.
+    # Cancel ≥ partial-window-hours but < full-window-hours → partial-percent refund.
+    # Cancel < partial-window-hours (or after slot start) → 0% refund.
+    full-window-hours: 24
+    partial-window-hours: 1
+    partial-percent: 50
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+
+logging:
+  level:
+    org.springframework.security: INFO
+    com.healthcare: DEBUG
