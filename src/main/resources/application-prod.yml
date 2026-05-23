@@ -1,0 +1,19 @@
+# Production profile (Render). All connection info comes from env vars.
+spring:
+  datasource:
+    url: jdbc:postgresql://${PGHOST}:${PGPORT:5432}/${PGDATABASE}
+    username: ${PGUSER}
+    password: ${PGPASSWORD}
+    driver-class-name: org.postgresql.Driver
+  rabbitmq:
+    # Single AMQP URL — works with CloudAMQP, e.g. amqps://user:pass@host/vhost
+    addresses: ${RABBITMQ_URL}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never

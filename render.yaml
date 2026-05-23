@@ -1,0 +1,66 @@
+# Render Blueprint — deploys the API + Python worker + Postgres.
+# After pushing this file, go to https://dashboard.render.com/blueprints
+# and click "New Blueprint Instance" pointing at this repo.
+#
+# RabbitMQ is NOT included here — Render doesn't host it natively. Create a
+# free CloudAMQP "Little Lemur" instance at https://www.cloudamqp.com/ first,
+# then paste its AMQP URL when Render asks for RABBITMQ_URL.
+
+databases:
+  - name: appts-db
+    plan: free
+    databaseName: appts
+    user: appts
+
+services:
+  - type: web
+    name: appts-api
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: JWT_SECRET
+        generateValue: true                # Render auto-generates a strong secret
+      - key: WORKER_HMAC_SECRET
+        generateValue: true
+      - key: APP_CORS_ALLOWED_ORIGINS
+        value: https://healthcareapointment.netlify.app
+      # Postgres connection — standard libpq env var names so other tools work too
+      - key: PGHOST
+        fromDatabase: { name: appts-db, property: host }
+      - key: PGPORT
+        fromDatabase: { name: appts-db, property: port }
+      - key: PGDATABASE
+        fromDatabase: { name: appts-db, property: database }
+      - key: PGUSER
+        fromDatabase: { name: appts-db, property: user }
+      - key: PGPASSWORD
+        fromDatabase: { name: appts-db, property: password }
+      # CloudAMQP URL — you paste this in the Render dashboard during setup
+      - key: RABBITMQ_URL
+        sync: false
+      - key: SERVER_PORT
+        value: "8080"
+
+  - type: worker
+    name: appts-worker
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./worker/Dockerfile
+    dockerContext: ./worker
+    envVars:
+      - key: RABBITMQ_URL
+        sync: false                         # Same CloudAMQP URL as the API
+      - key: API_BASE_URL
+        sync: false                         # Set to https://<api-service>.onrender.com after the API is deployed
+      - key: WORKER_HMAC_SECRET
+        fromService:
+          type: web
+          name: appts-api
+          envVarKey: WORKER_HMAC_SECRET
